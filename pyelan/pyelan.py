@@ -55,7 +55,7 @@ def lcs(string1, string2):
     m = len(string1)
     n = len(string2)
 
-    C = [[0] * (n + 1)] * (m + 1)
+    C = [[0] * (n + 1) for _ in range(m + 1)]
     for i in range(m + 1)[1:]:
         for j in range(n + 1)[1:]:
             if string1[i - 1] == string2[j - 1]:
@@ -72,7 +72,7 @@ def findPathMatch(oldPath, searchDir = "./"):
         basename = os.path.basename(oldPath)
 
         # filter all of the files in the current directory that match the filename
-        newPaths = filter(lambda s: re.match(os.path.sep.join((".*",basename)), s), dirContents)
+        newPaths = [s for s in dirContents if os.path.basename(s) == basename]
         if len(newPaths) == 1:
             # if only one is found, make that the new path
             newPath = newPaths[0]
@@ -135,10 +135,12 @@ class tierSet:
 
         ### If media does not exist, try in the same folder as the elan file.:
         newMedia = []
-        for mediaFile in media:
+        for mediaFile in (media or []):
+            if mediaFile is None:
+                continue
             if os.path.isfile(mediaFile) == False:
-                sameDirPath = os.path.join(pathELAN,os.path.basename(mediaFile))
-                if os.path.isfile(sameDirPath) == False:
+                sameDirPath = os.path.join(pathELAN, os.path.basename(mediaFile)) if pathELAN else None
+                if not sameDirPath or os.path.isfile(sameDirPath) == False:
                     # self.mediaFile = []
                     # self.tiers = tier
                     # self.pathELAN = []
@@ -207,8 +209,10 @@ class tierSet:
 
     def fixLinks(self, searchDir="./"):
         """A function that fixes links in an elan file by searching recursively through the search directory, and then links the best matches for each file."""
-        self.media = [os.path.abspath(findPathMatch(path, searchDir=searchDir)) for path in self.media]
-        self.linkedFiles = [os.path.abspath(findPathMatch(path, searchDir=searchDir)) for path in self.linkedFiles]
+        if self.media:
+            self.media = [os.path.abspath(findPathMatch(path, searchDir=searchDir)) for path in self.media if path is not None]
+        if self.linkedFiles:
+            self.linkedFiles = [os.path.abspath(findPathMatch(path, searchDir=searchDir)) for path in self.linkedFiles if path is not None]
 
 
 
@@ -262,7 +266,9 @@ class tierSet:
         tree = ElementTree.ElementTree(root)
         header = root.findall('HEADER')
 
-        for mediaFile in mediaFiles:
+        for mediaFile in (mediaFiles or []):
+            if mediaFile is None:
+                continue
             media = ElementTree.SubElement(header[0], 'MEDIA_DESCRIPTOR')
             media.set('MEDIA_URL', ''.join(["file://",os.path.abspath(mediaFile)]))
             if os.path.splitext(mediaFile)[1] == ".wav":
@@ -298,7 +304,7 @@ class tierSet:
                 #----------------------------------------------------
                 tierNode = ElementTree.SubElement(root, "TIER")
                 tierNode.attrib["ANNOTATOR"] = 'annoCompare'
-                tierNode.attrib["DEFAUTL_LOCALE"] = "en"
+                tierNode.attrib["DEFAULT_LOCALE"] = "en"
                 tierNode.attrib["LINGUISTIC_TYPE_REF"] = "default-lt"
                 tierNode.attrib["TIER_ID"] = workingTier
 
@@ -469,7 +475,7 @@ class timeSeries:
             pfsxPrefs['-'.join(['TimeSeriesViewer.Panel',str(pfsxn)])] = track.name
             pfsxn += 1
 
-            for propert in track.properties:
+            for propert in (track.properties or {}):
                 prop = ElementTree.SubElement(trck, 'property')
                 prop.set('key', propert)
                 prop.set('value', track.properties[propert])
